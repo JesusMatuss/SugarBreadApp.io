@@ -1,6 +1,16 @@
 # Herramienta interna de gestión de imágenes (solo local)
 gestor-imagenes.html
 
-# Dependencies & build artifacts
+# Secretos y variables de entorno (NUNCA subirlos a GitHub)
+.env
+.env.local
+.env.*.local
+
+# Dependencias y build
 node_modules/
 .next/
+out/
+
+# Logs y misceláneos
+*.log
+.DS_Store

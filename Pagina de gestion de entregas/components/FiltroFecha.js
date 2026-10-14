@@ -1,6 +1,40 @@
 "use client";
 
-export default function FiltroFecha({ fechaInicio, fechaFin, onInicioChange, onFinChange, tipoEntrega, onTipoChange }) {
+// Convierte "DD/MM/YYYY, HH:mm:ss" (formato de los pedidos)
+// a "YYYY-MM-DDTHH:mm" (formato que espera un input type="datetime-local").
+function convertirADatetimeLocal(textoFecha) {
+  if (typeof textoFecha !== "string") return null;
+  const [fechaParte, horaParte] = textoFecha.split(", ");
+  if (!fechaParte || !horaParte) return null;
+  const [dia, mes, anio] = fechaParte.split("/").map(Number);
+  const [hora, minuto] = horaParte.split(":").map(Number);
+  if ([dia, mes, anio, hora, minuto].some((n) => Number.isNaN(n))) return null;
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${anio}-${pad(mes)}-${pad(dia)}T${pad(hora)}:${pad(minuto)}`;
+}
+
+export default function FiltroFecha({
+  fechaInicio,
+  fechaFin,
+  onInicioChange,
+  onFinChange,
+  tipoEntrega,
+  onTipoChange,
+}) {
+  // Drop zone para el campo "Desde"
+  const handleDropDesde = (e) => {
+    e.preventDefault();
+    const valor = convertirADatetimeLocal(e.dataTransfer.getData("text/plain"));
+    if (valor) onInicioChange(valor);
+  };
+
+  // Drop zone para el campo "Hasta"
+  const handleDropHasta = (e) => {
+    e.preventDefault();
+    const valor = convertirADatetimeLocal(e.dataTransfer.getData("text/plain"));
+    if (valor) onFinChange(valor);
+  };
+
   return (
     <div className="flex flex-wrap items-center gap-4">
       <div className="flex items-center gap-2">
@@ -12,6 +46,9 @@ export default function FiltroFecha({ fechaInicio, fechaFin, onInicioChange, onF
           type="datetime-local"
           value={fechaInicio}
           onChange={(e) => onInicioChange(e.target.value)}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={handleDropDesde}
+          title="Arrastra una fecha del panel lateral"
           className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
         />
       </div>
@@ -25,6 +62,9 @@ export default function FiltroFecha({ fechaInicio, fechaFin, onInicioChange, onF
           type="datetime-local"
           value={fechaFin}
           onChange={(e) => onFinChange(e.target.value)}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={handleDropHasta}
+          title="Arrastra una fecha del panel lateral"
           className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
         />
       </div>

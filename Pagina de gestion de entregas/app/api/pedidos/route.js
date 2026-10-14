@@ -3,6 +3,35 @@ import { GoogleSpreadsheet } from "google-spreadsheet";
 import { JWT } from "google-auth-library";
 import { agruparPedidos } from "../../../utils/agruparPedidos";
 
+// Convierte "DD/MM/YYYY, HH:mm:ss" en un objeto Date local.
+// Si el texto no tiene parte horaria, usa 00:00.
+function parsearFecha(texto) {
+  const [fechaParte, horaParte = ""] = (texto || "").split(", ");
+  const [dia, mes, anio] = (fechaParte || "").split("/").map(Number);
+  const [horas, minutos, segundos] = (horaParte || "").split(":").map(Number);
+  return new Date(
+    anio || 1970,
+    (mes || 1) - 1,
+    dia || 1,
+    horas || 0,
+    minutos || 0,
+    segundos || 0
+  );
+}
+
+// Extrae TODAS las fechas únicas de la columna 9 (índice 8 del raw => fila[6]),
+// antes de aplicar cualquier filtro. Limpia celdas vacías y ordena cronológicamente.
+function extraerFechasDisponibles(filas) {
+  const conjunto = new Set();
+  filas.forEach((fila) => {
+    const fecha = (fila[6] || "").trim();
+    if (fecha) conjunto.add(fecha);
+  });
+  return Array.from(conjunto).sort(
+    (a, b) => parsearFecha(a) - parsearFecha(b)
+  );
+}
+
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const inicio = searchParams.get("inicio");
@@ -74,9 +103,11 @@ export async function GET(request) {
 
     console.log("Filtradas:", filtradas.length);
 
-    const agrupados = agruparPedidos(filtradas);
+    const pedidos = agruparPedidos(filtradas);
+    const fechasDisponibles = extraerFechasDisponibles(datos);
 
-    return NextResponse.json(agrupados);
+    // Respuesta: pedidos filtrados + catálogo completo de fechas (sin filtrar).
+    return NextResponse.json({ pedidos, fechasDisponibles });
   } catch (error) {
     console.error("Error leyendo Google Sheets:", error);
     return NextResponse.json(
