@@ -734,7 +734,12 @@ document.getElementById('cart-overlay').addEventListener('click', cerrarCarrito)
 
 // Control sheets
 
-async function guardarPedidoEnExcel() {
+let enviandoPedido = false;
+
+async function guardarPedidoEnExcel(onReintento) {
+    if (!navigator.onLine) {
+        return { ok: false, motivo: 'sin_conexion' };
+    }
     const totalGlobal = totalPrecioElemento.innerText.replace('$', '');
     const ahora = new Date();
     const fechaActual = `${String(ahora.getDate()).padStart(2,'0')}/${String(ahora.getMonth()+1).padStart(2,'0')}/${ahora.getFullYear()}, ${String(ahora.getHours()).padStart(2,'0')}:${String(ahora.getMinutes()).padStart(2,'0')}:${String(ahora.getSeconds()).padStart(2,'0')}`;
@@ -771,20 +776,44 @@ async function guardarPedidoEnExcel() {
     const jsonData = JSON.stringify(pedidosParaEnviar);
     console.log('📤 Datos:', jsonData);
 
-    try {
-        const params = new URLSearchParams();
-        params.append('data', jsonData);
-        await fetch(SHEETDB_URL, {
-            method: 'POST',
-            mode: 'no-cors',
-            body: params
-        });
-        console.log('✅ Enviado a Excel');
-        return true;
-    } catch (e) {
-        console.error('❌ Error al enviar a Excel:', e);
-        return false;
+    const MAX_INTENTOS = 3;
+    const TIMEOUT_MS = 8000;
+
+    for (let intento = 1; intento <= MAX_INTENTOS; intento++) {
+        if (!navigator.onLine) {
+            return { ok: false, motivo: 'sin_conexion' };
+        }
+
+        if (intento > 1 && typeof onReintento === 'function') {
+            onReintento(intento, MAX_INTENTOS);
+        }
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+        try {
+            const params = new URLSearchParams();
+            params.append('data', jsonData);
+            await fetch(SHEETDB_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                keepalive: jsonData.length < 50000,
+                body: params,
+                signal: controller.signal
+            });
+            clearTimeout(timer);
+            console.log(`✅ Enviado a Excel (intento ${intento})`);
+            return { ok: true };
+        } catch (e) {
+            clearTimeout(timer);
+            console.error(`❌ Error al enviar a Excel (intento ${intento}/${MAX_INTENTOS}):`, e);
+            if (intento < MAX_INTENTOS) {
+                await new Promise(resolve => setTimeout(resolve, 1000 * intento));
+            }
+        }
     }
+
+    return { ok: false, motivo: navigator.onLine ? 'error_red' : 'sin_conexion' };
 }
 
 document.querySelector('.btn-pagar').addEventListener('click', async () => {
@@ -917,6 +946,9 @@ function mostrarResumenPedido(total, productos) {
     `;
 
     contenedorResumen.innerHTML = htmlProductos;
+
+    const errorBox = document.getElementById('error-envio-pedido');
+    if (errorBox) errorBox.classList.add('hidden');
     
     // MANEJO DE CLASES TAILWIND (Sin usar .style.display)
     modal.classList.remove('hidden');
@@ -932,6 +964,29 @@ function cerrarResumen() {
 
 
 async function enviarPedidoWhatsApp() {
+    if (enviandoPedido || carritoArray.length === 0) return;
+
+    const btnWhatsApp = document.getElementById('btn-enviar-whatsapp');
+    const errorBox = document.getElementById('error-envio-pedido');
+    const errorTexto = document.getElementById('error-envio-texto');
+    const textoOriginalBtn = btnWhatsApp ? btnWhatsApp.innerHTML : 'Enviar pedido por WhatsApp 📲';
+
+    const mostrarErrorEnvio = (mensajeError) => {
+        if (errorBox && errorTexto) {
+            errorTexto.innerText = mensajeError;
+            errorBox.classList.remove('hidden');
+        } else {
+            alert(mensajeError);
+        }
+    };
+
+    if (errorBox) errorBox.classList.add('hidden');
+
+    if (!navigator.onLine) {
+        mostrarErrorEnvio('No tienes conexión a internet. Verifica tu señal o Wi-Fi y vuelve a intentarlo para registrar tu pedido.');
+        return;
+    }
+
     const nombre = document.getElementById('cliente-nombre').value || "Cliente";
     const telefonoCliente = document.getElementById('cliente-telefono').value || "No indicado";
     const fechaEntrega = document.getElementById('fecha-entrega').value || "No especificada";
@@ -940,9 +995,6 @@ async function enviarPedidoWhatsApp() {
     // CAPTURAR DATOS DE DELIVERY
     const quiereDelivery = document.getElementById('check-delivery').checked;
     const direccion = document.getElementById('direccion-texto').value;
-    
-    
-    if (carritoArray.length === 0) return; 
 
     // Encabezado usando códigos Unicode para evitar errores de símbolos extraños ()
     // \uD83E\uDD56 = Pan (🥖)
@@ -1027,27 +1079,54 @@ carritoArray.forEach(p => {
     
     mensaje += '_Quedo atento a su confirmación. ¡Muchas gracias!_';
 
-    // Codificar y abrir
+    // Codificar enlace de WhatsApp antes de limpiar el carrito
     const mensajeURL = encodeURIComponent(mensaje);
     const urlWhatsApp = 'https://wa.me/' + numeroTienda + '?text=' + mensajeURL;
 
-    window.open(urlWhatsApp, '_blank');
-
-    // Esperar a que se guarde el pedido antes de limpiar el carrito
-    const exito = await guardarPedidoEnExcel();
-    
-    if (exito) {
-        // Limpiar solo si se guardó correctamente
-        carritoArray = []; 
-        actualizarCarritoUI();
-    } else {
-        alert('Hubo un problema al guardar el pedido. Por favor intenta de nuevo.');
+    // 1. Primero guardar en Excel; bloquear paso a WhatsApp si no hay conexión
+    enviandoPedido = true;
+    if (btnWhatsApp) {
+        btnWhatsApp.disabled = true;
+        btnWhatsApp.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Guardando pedido...';
     }
 
-    // Resetear campos de delivery
-    document.getElementById('check-delivery').checked = false;
-    document.getElementById('campo-direccion').classList.add('hidden');
-    document.getElementById('direccion-texto').value = '';
+    try {
+        const resultado = await guardarPedidoEnExcel((intento, total) => {
+            if (btnWhatsApp) {
+                btnWhatsApp.innerHTML = `<i class="fas fa-spinner fa-spin mr-2"></i> Reintentando conexión (${intento}/${total})...`;
+            }
+        });
+
+        if (!resultado.ok) {
+            const msgError = resultado.motivo === 'sin_conexion'
+                ? 'No tienes conexión a internet. Verifica tu señal o Wi-Fi y vuelve a presionar el botón para registrar tu pedido.'
+                : 'No pudimos registrar tu pedido por un problema de conexión. Verifica tu internet e intenta nuevamente.';
+            mostrarErrorEnvio(msgError);
+            return;
+        }
+
+        // 2. Solo si se guardó en Excel: limpiar carrito, resetear delivery, cerrar modal y abrir WhatsApp
+        carritoArray = [];
+        actualizarCarritoUI();
+
+        document.getElementById('check-delivery').checked = false;
+        document.getElementById('campo-direccion').classList.add('hidden');
+        document.getElementById('direccion-texto').value = '';
+        enlaceGoogleMaps = '';
+
+        cerrarResumen();
+
+        const ventana = window.open(urlWhatsApp, '_blank');
+        if (!ventana || ventana.closed) {
+            window.location.href = urlWhatsApp;
+        }
+    } finally {
+        enviandoPedido = false;
+        if (btnWhatsApp) {
+            btnWhatsApp.disabled = false;
+            btnWhatsApp.innerHTML = textoOriginalBtn;
+        }
+    }
 }
 
 function animarVueloCarrito(botonElement) {
