@@ -95,9 +95,9 @@ export default function Home() {
   }
 
   return (
-    <div className="flex flex-row h-screen bg-gray-100">
+    <div className="relative flex flex-row h-screen overflow-hidden bg-gray-100">
       {/* Contenido principal: filtros + grid de tarjetas */}
-      <main className="flex-1 overflow-y-auto p-4">
+      <main className="flex-1 min-w-0 h-full overflow-y-auto p-4">
         <header className="mb-6 bg-white shadow-sm border border-gray-200 rounded-lg px-4 py-4">
           <h1 className="text-2xl font-bold text-gray-800">Despacho de Pedidos</h1>
         </header>
@@ -156,7 +156,7 @@ export default function Home() {
       </main>
 
       {/* Panel lateral derecho: catálogo completo de fechas (Drag & Drop) */}
-      <aside className="w-64 flex-shrink-0 border-l border-gray-200 bg-white overflow-y-auto p-4">
+      <aside className="w-64 flex-shrink-0 h-full border-l border-gray-200 bg-white overflow-y-auto p-4">
         <h2 className="sticky top-0 z-10 bg-white pb-2 mb-3 text-sm font-bold text-gray-700 border-b border-gray-200">
           Fechas Disponibles
         </h2>
