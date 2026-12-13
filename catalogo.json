@@ -277,7 +277,7 @@
   {
     "id": "HB-CMT-01",
     "categoria": "Hamburguesa",
-    "producto": "Hamburguesa Mediana Trenzada",
+    "producto": "H.  Trenzadas",
     "especificacion": "Con Molde",
     "peso_gr": "90",
     "medida_cm": "11",
@@ -288,7 +288,7 @@
   {
     "id": "HB-CMT-02",
     "categoria": "Hamburguesa",
-    "producto": "Hamburguesa Mediana Trenzada",
+    "producto": "H.  Trenzadas",
     "especificacion": "Con Molde",
     "peso_gr": "90",
     "medida_cm": "11",
@@ -299,7 +299,7 @@
   {
     "id": "HB-CMT-03",
     "categoria": "Hamburguesa",
-    "producto": "Hamburguesa Mediana Trenzada",
+    "producto": "H.  Trenzadas",
     "especificacion": "Con Molde",
     "peso_gr": "90",
     "medida_cm": "11",
@@ -442,7 +442,7 @@
   {
     "id": "HB-CMT-E01",
     "categoria": "Hamburguesa",
-    "producto": "Hamburguesa Extra Grande Trenzada",
+    "producto": "H.  Trenzadas",
     "especificacion": "Con Molde",
     "peso_gr": "120",
     "medida_cm": "13",
@@ -453,7 +453,7 @@
   {
     "id": "HB-CMT-E02",
     "categoria": "Hamburguesa",
-    "producto": "Hamburguesa Extra Grande Trenzada",
+    "producto": "H.  Trenzadas",
     "especificacion": "Con Molde",
     "peso_gr": "120",
     "medida_cm": "13",
@@ -464,7 +464,7 @@
   {
     "id": "HB-CMT-E03",
     "categoria": "Hamburguesa",
-    "producto": "Hamburguesa Extra Grande Trenzada",
+    "producto": "H.  Trenzadas",
     "especificacion": "Con Molde",
     "peso_gr": "120",
     "medida_cm": "13",
